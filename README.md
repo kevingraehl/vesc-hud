@@ -6,6 +6,10 @@ Tested against a **FOCBOX Unity running VESC firmware 7.0**. Should work with an
 
 > **Safety note:** this project can change your controller's speed/current limits (ride profiles). Test any change with the vehicle secured and wheels off the ground before riding, verify your own wheel diameter/pole-pair/gear-ratio constants before trusting the speed readout, and use at your own risk — see [LICENSE](LICENSE). PRs for other controllers/hardware welcome.
 
+> **Tested hardware:** this has only been tested against a **FOCBOX Unity running VESC firmware 7.0**. It has not been tested against any other VESC controller, hardware revision, or firmware version. It's all on GitHub, so if you've got something different, fork it and adapt away — see [Status / roadmap](#status--roadmap) for known gaps.
+
+> **BLE scanning connects to the nearest match, not a specific paired device.** The scan filter looks for any advertising BLE device whose name contains "unity", "vesc", or "focbox" and connects to the first/strongest one it finds — there's no pairing, bonding, or MAC-address targeting. Fine for a single controller in range; if you've got more than one VESC-based BLE device nearby, it may connect to the wrong one.
+
 ## What it does
 
 - Live telemetry: speed (mph), power (watts, arc gauge), battery % (arc gauge), motor/FET temp, battery current, phase current, pack voltage, ERPM, and a lifetime odometer computed from the controller's own tachometer.
@@ -24,6 +28,10 @@ Getting a reliable BLE connection to this class of controller took a genuinely l
 - Bluedroid + SMP + GATTS is a lot bigger than NimBLE — you'll need a custom partition table with a bigger app partition (see `partitions.csv`).
 
 Full technical detail (packet formats, byte offsets, VESC command IDs) is documented in the code comments in `main/ble_vesc.c`, which is the source of truth.
+
+## How this was built: remote-verified development via an IP camera
+
+Most of this UI was iterated on without touching the board directly. A cheap Android phone running an IP webcam app sat pointed at the physical dashboard, streaming a local network feed. That let development happen from anywhere on the network — including from the couch — with a real flash-and-look loop: change code, flash over USB, pull a fresh frame from the camera feed, check pixel-level layout, adjust, repeat. Things like nudging a label 20px, fixing overlapping widgets, or checking contrast in different lighting — normally slow, fiddly manual work — turned into a fast loop of small verified changes instead of guessing blind at layout math.
 
 ## Safety design (read this if you fork the profile-switching feature)
 
