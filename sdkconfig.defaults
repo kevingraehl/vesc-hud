@@ -1,0 +1,51 @@
+# Waveshare ESP32-S3-Touch-LCD-3.49 -- VescHUD page-1 dashboard
+CONFIG_IDF_TARGET="esp32s3"
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+CONFIG_SPIRAM=y
+CONFIG_SPIRAM_MODE_OCT=y
+CONFIG_SPIRAM_SPEED_80M=y
+CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
+CONFIG_FREERTOS_HZ=1000
+
+CONFIG_LV_COLOR_16_SWAP=y
+CONFIG_LV_MEM_CUSTOM=y
+CONFIG_LV_MEMCPY_MEMSET_STD=y
+CONFIG_LV_FONT_MONTSERRAT_14=y
+CONFIG_LV_FONT_MONTSERRAT_20=y
+CONFIG_LV_FONT_MONTSERRAT_32=y
+CONFIG_LV_FONT_MONTSERRAT_48=y
+
+# BLE / Bluedroid (VESC/FOCBOX UART client)
+# Switched from NimBLE: NimBLE reliably killed the link to this specific
+# peripheral a few seconds after connecting (HCI supervision timeout, zero
+# notify data ever received) regardless of write type, poll rate, or
+# connection params. A baseline test using the classic Arduino BLE library
+# (which wraps Bluedroid) sustained the same connection indefinitely and
+# received real telemetry immediately -- so this is a NimBLE-vs-this-
+# peripheral issue, not a protocol bug. Bluedroid is the reliable path.
+CONFIG_BT_ENABLED=y
+CONFIG_BT_NIMBLE_ENABLED=n
+CONFIG_BT_BLUEDROID_ENABLED=y
+CONFIG_BT_BLE_ENABLED=y
+CONFIG_BT_CLASSIC_ENABLED=n
+CONFIG_BT_BTC_TASK_STACK_SIZE=4096
+CONFIG_BT_BLE_SMP_ENABLE=y
+CONFIG_BT_GATTS_ENABLE=y
+CONFIG_BT_STACK_NO_LOG=n
+
+# Use the classic (4.2-style) GAP scan/connect API surface -- our code uses
+# esp_ble_gap_start_scanning/esp_ble_gattc_open, not the BLE 5.0 extended
+# scan/adv APIs the default config enables instead.
+CONFIG_BT_BLE_42_FEATURES_SUPPORTED=y
+CONFIG_BT_BLE_50_FEATURES_SUPPORTED=n
+
+# Memory: move BT controller/host heap to PSRAM to free internal RAM
+CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=16384
+CONFIG_SPIRAM_MALLOC_RESERVE_INTERNAL=49152
+
+# BLE controller: minimum buffers for single-connection use case
+CONFIG_BT_CTRL_BLE_MAX_ACT=2
+CONFIG_BT_CTRL_SCAN_DUPL_CACHE_SIZE=10
+CONFIG_BT_CTRL_ADV_DUP_FILT_MAX=10

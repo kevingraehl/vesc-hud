@@ -1,0 +1,5 @@
+dependencies:
+  idf:
+    version: '>=4.1.0'
+  espressif/esp_lcd_axs15231b: ^1.0.1
+  lvgl/lvgl: ^8.4.0
