@@ -1,0 +1,40 @@
+# Waveshare ESP32-S3-Touch-LCD-3.5 -- VescHUD bring-up scaffold
+CONFIG_IDF_TARGET="esp32s3"
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
+CONFIG_FREERTOS_HZ=1000
+
+CONFIG_LV_COLOR_16_SWAP=y
+CONFIG_LV_MEM_CUSTOM=y
+CONFIG_LV_MEMCPY_MEMSET_STD=y
+CONFIG_LV_FONT_MONTSERRAT_14=y
+
+# BLE / Bluedroid (VESC/FOCBOX UART client) -- identical to the 3.49" app's
+# config, since this is the exact same vesc_core connection code. See
+# components/vesc_core and apps/waveshare_349/sdkconfig.defaults for the
+# full explanation of why these specific flags are required (NimBLE-vs-
+# Bluedroid history, SMP/GATTS must both be enabled).
+CONFIG_BT_ENABLED=y
+CONFIG_BT_NIMBLE_ENABLED=n
+CONFIG_BT_BLUEDROID_ENABLED=y
+CONFIG_BT_BLE_ENABLED=y
+CONFIG_BT_CLASSIC_ENABLED=n
+CONFIG_BT_BTC_TASK_STACK_SIZE=4096
+CONFIG_BT_BLE_SMP_ENABLE=y
+CONFIG_BT_GATTS_ENABLE=y
+CONFIG_BT_STACK_NO_LOG=n
+CONFIG_BT_BLE_42_FEATURES_SUPPORTED=y
+CONFIG_BT_BLE_50_FEATURES_SUPPORTED=n
+
+CONFIG_BT_CTRL_BLE_MAX_ACT=2
+CONFIG_BT_CTRL_SCAN_DUPL_CACHE_SIZE=10
+CONFIG_BT_CTRL_ADV_DUP_FILT_MAX=10
+
+# NOTE: this board's PSRAM presence/config hasn't been confirmed yet -- the
+# placeholder screen's small LVGL draw buffers are sized to fit in internal
+# RAM deliberately so first bring-up doesn't depend on it. If/when a real
+# dashboard needs bigger buffers, confirm this board variant has PSRAM
+# before enabling CONFIG_SPIRAM (see the 3.49" app's sdkconfig.defaults for
+# the settings it used).
