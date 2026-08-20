@@ -35,6 +35,7 @@
 #include "ble_vesc.h"
 #include "ui_dashboard.h"
 #include "settings_ui.h"
+#include "ui_manual.h"
 
 static const char *TAG = "vesc_hud";
 
@@ -197,6 +198,7 @@ static void telemetry_task(void *arg)
         vesc_get_data(&d);
         xSemaphoreTake(lvgl_mux, portMAX_DELAY);
         ui_dashboard_update(&d);
+        ui_manual_update(&d);
         xSemaphoreGive(lvgl_mux);
         vTaskDelay(pdMS_TO_TICKS(150));
     }
@@ -219,6 +221,13 @@ static void ble_detected_mode_cb(int detected_mode)
     // before touching any LVGL object, same rule as telemetry_task.
     xSemaphoreTake(lvgl_mux, portMAX_DELAY);
     ui_dashboard_set_mode_display(detected_mode);
+    xSemaphoreGive(lvgl_mux);
+}
+
+static void ble_appconf_cb(int app_to_use, int controller_id)
+{
+    xSemaphoreTake(lvgl_mux, portMAX_DELAY);
+    ui_manual_set_appconf_detected(app_to_use, controller_id);
     xSemaphoreGive(lvgl_mux);
 }
 
@@ -280,10 +289,13 @@ void app_main(void)
 
     ui_dashboard_create(lv_scr_act());
     settings_ui_create(lv_scr_act());
+    ui_manual_create(lv_scr_act());
     ui_dashboard_set_settings_cb(settings_ui_open);
     ui_dashboard_set_ble_toggle_cb(dashboard_ble_toggle_cb);
     ui_dashboard_set_mode_cb(dashboard_mode_cb);
+    settings_ui_set_manual_cb(ui_manual_open);
     vesc_ble_set_detected_mode_cb(ble_detected_mode_cb);
+    vesc_ble_set_appconf_cb(ble_appconf_cb);
 
     vesc_ble_init();
 

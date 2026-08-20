@@ -52,6 +52,7 @@ typedef struct {
     vesc_fault_code_t fault_code;
     bool  ble_connected;
     char  ble_status[32];   // Human-readable BLE state
+    char  controller_name[32]; // Advertised name of the connected/connecting controller (e.g. "UNITY BLE 1.1", "TRONIC ...")
 } vesc_data_t;
 
 // Initialize NimBLE and start scanning for a VESC/FOCBOX UART peripheral.
@@ -90,6 +91,79 @@ void vesc_request_mcconf_temp(void);
 // (a custom/unknown state) -- lets the UI layer display the real mode
 // without ever having written anything itself.
 void vesc_ble_set_detected_mode_cb(void (*cb)(int detected_mode));
+
+// ---- Manual/direct current control (moves the motor immediately) ----
+// Uses absolute phase-amp current commands (COMM_SET_CURRENT /
+// COMM_SET_CURRENT_BRAKE) -- "20 phase amps", not a percentage. The VESC's
+// own configured current limits (from the active ride profile) still clamp
+// whatever we ask for internally -- this does not bypass those. The real
+// firmware calls timeout_reset() on every one of these packets, so if the
+// BLE link drops or this stops being called, the VESC's own configured
+// command timeout (independent of anything this HUD does) brakes the motor
+// to zero on its own.
+//
+// vesc_manual_set_amps() sets the adjustable current level (clamped to
+// [0, 300]), stepped by the UI in MANUAL_AMPS_STEP-sized jumps.
+// vesc_manual_go_start() / vesc_manual_brake_start() arm sending on
+// press (forward or brake respectively, at the current amps level) --
+// call on button-down.
+// vesc_manual_stop() must be called on button-release AND when leaving the
+// screen -- immediately sends 0 (coast) and disarms the keep-alive resend
+// in vesc_poll_task.
+// All of the above address BOTH of a dual-motor board's motor stages (see
+// ble_vesc.c) automatically -- no separate call needed for single-motor
+// controllers, where the second send is simply skipped.
+void vesc_manual_set_amps(float amps);
+float vesc_manual_get_amps(void);
+void vesc_manual_go_start(void);
+void vesc_manual_reverse_start(void);
+void vesc_manual_brake_start(void);
+void vesc_manual_stop(void);
+
+// ---- App control (app_to_use: which input the controller normally obeys) ----
+// Unity is a dual-motor board (HW_HAS_DUAL_MOTORS): one board, two motor
+// output stages. Whatever app is configured (PPM/ADC/UART receiver) keeps
+// driving the motor every control cycle even while we send manual BLE
+// commands -- the two fight for control. Switching to "No App" (APP_NONE)
+// stops that competition. This is a real-time, RAM-only (_NO_STORE) change,
+// same category as ride profiles -- reverts on power cycle, no flash write.
+#define VESC_APP_NONE 0
+#define VESC_APP_PPM  1
+#define VESC_APP_ADC  2
+
+// Reads the controller's full app config (COMM_GET_APPCONF) -- required
+// once before vesc_set_app_to_use() can be used (we only ever patch a
+// verified real config blob, never send a guessed/fabricated one), and
+// before manual control can address the second motor (needs controller_id).
+void vesc_request_appconf(void);
+
+// Sets app_to_use (VESC_APP_NONE/PPM/ADC) via COMM_SET_APPCONF_NO_STORE,
+// reusing the exact config blob last read by vesc_request_appconf() with
+// only that one byte patched. No-ops (logs a warning) if appconf hasn't
+// been read yet this session.
+void vesc_set_app_to_use(int app_to_use);
+
+// Fired when a COMM_GET_APPCONF reply arrives, with the real current
+// app_to_use and controller_id -- read-only, mirrors the ride-profile
+// detection pattern (display the truth, never assume).
+void vesc_ble_set_appconf_cb(void (*cb)(int app_to_use, int controller_id));
+
+// Count of valid packets received back from the controller (passed CRC +
+// framing) since boot. The VESC wire protocol has no built-in sequence/
+// frame counter of its own (checked against the real firmware source) --
+// this is counted on our end instead, as an honest substitute: if it's
+// still climbing, real round-trip traffic is flowing.
+uint32_t vesc_get_frame_count(void);
+
+// Approximate packet loss %, measured only against COMM_GET_VALUES (the one
+// request/reply pair sent on a known, fixed cadence with a guaranteed
+// reply) -- returns -1 until enough samples exist to mean anything.
+int vesc_get_packet_loss_pct(void);
+
+// Last RSSI (dBm, negative) read from the active connection via
+// esp_ble_gap_read_rssi(), refreshed roughly every 2s. Returns 0 if not
+// read yet this connection (a real RSSI reading is always negative).
+int8_t vesc_get_rssi(void);
 
 #ifdef __cplusplus
 }

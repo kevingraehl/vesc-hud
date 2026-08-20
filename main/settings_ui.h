@@ -12,6 +12,11 @@ void settings_ui_create(lv_obj_t *parent);
 void settings_ui_open(void);
 void settings_ui_close(void);
 
+/* Registers the callback fired when the "Manual Control" button is tapped
+   (experimental direct-throttle screen, see ui_manual.h). Settings closes
+   itself before firing this. */
+void settings_ui_set_manual_cb(void (*cb)(void));
+
 #ifdef __cplusplus
 }
 #endif

@@ -30,6 +30,9 @@ static lv_obj_t *batt_full_label;
 
 static lv_obj_t *ble_switch;
 
+static void (*manual_cb)(void) = NULL;
+void settings_ui_set_manual_cb(void (*cb)(void)) { manual_cb = cb; }
+
 // Battery sliders work in tenths of a volt over a generic 10.0-70.0V span --
 // wide enough to cover common e-bike/e-skate pack voltages without assuming
 // a specific cell count or chemistry.
@@ -66,6 +69,12 @@ static void ble_switch_cb(lv_event_t *e)
 {
     bool on = lv_obj_has_state(ble_switch, LV_STATE_CHECKED);
     vesc_ble_set_enabled(on);
+}
+
+static void manual_btn_cb(lv_event_t *e)
+{
+    settings_ui_close();
+    if (manual_cb) manual_cb();
 }
 
 static lv_obj_t *row_label(lv_obj_t *parent, const char *txt, int x, int y)
@@ -141,6 +150,17 @@ void settings_ui_create(lv_obj_t *parent)
     lv_obj_set_pos(ble_switch, 460, 78);
     lv_obj_set_style_bg_color(ble_switch, COLOR_ACCENT, LV_PART_INDICATOR | LV_STATE_CHECKED);
     lv_obj_add_event_cb(ble_switch, ble_switch_cb, LV_EVENT_VALUE_CHANGED, NULL);
+
+    /* ---- Manual control (experimental direct throttle) ---- */
+    lv_obj_t *manual_btn = lv_btn_create(panel);
+    lv_obj_set_size(manual_btn, 150, 34);
+    lv_obj_set_pos(manual_btn, 460, 120);
+    lv_obj_set_style_bg_color(manual_btn, lv_color_hex(0xff9f0a), 0);
+    lv_obj_add_event_cb(manual_btn, manual_btn_cb, LV_EVENT_CLICKED, NULL);
+    lv_obj_t *manual_lbl = lv_label_create(manual_btn);
+    lv_obj_set_style_text_font(manual_lbl, &lv_font_montserrat_14, 0);
+    lv_label_set_text(manual_lbl, "Manual Control");
+    lv_obj_center(manual_lbl);
 }
 
 void settings_ui_open(void)
