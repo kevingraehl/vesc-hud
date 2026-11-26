@@ -1,0 +1,8 @@
+set pagination off
+target extended-remote :3333
+mon halt
+info threads
+thread apply all bt 12
+mon resume
+detach
+quit

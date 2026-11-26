@@ -1,0 +1,15 @@
+menu "BeeDash HUD 3.49"
+
+config HUD_WIFI_SSID
+    string "Bench Wi-Fi SSID (dev builds; empty = no Wi-Fi)"
+    default ""
+
+config HUD_WIFI_PASS
+    string "Bench Wi-Fi password (dev builds)"
+    default ""
+
+config HUD_WIFI_FALLBACK_IP
+    string "Bench fallback address when DHCP fails twice (empty = none)"
+    default ""
+
+endmenu
