@@ -1,6 +1,6 @@
 /*
  * SETUP, page 8/8: a 3 x 4 grid of 194 x 34 cells (ChatGPT UI spec section 16).
- *   CONTROLLER   BLUETOOTH    DONE
+ *   CONTROLLER   BLUETOOTH    DONE | REMOTE   (REMOTE = EMG remote support, 2026-12-03)
  *   RIDE LAYOUT  THEME        UNITS
  *   BRIGHTNESS   SCREEN       BATTERY %
  *   WHEEL - +    POLES - +    DEVICES
@@ -20,6 +20,8 @@
 #include "ui_ble.h"
 #include "ui_pages.h"
 #include "ui_common.h"
+#include "ui_remote.h"
+#include "remote.h"
 
 #define L_ LV_TEXT_ALIGN_LEFT
 #define C_ LV_TEXT_ALIGN_CENTER
@@ -29,7 +31,7 @@
 
 static const int k_bikes[4] = { BIKE_FARDRIVER, BIKE_VESC, BIKE_TORP, BIKE_SURRON };
 static const char *k_bike_nm[4] = { "FARDRIVER", "VESC", "TORP", "BEELATCH" };
-enum { S_CTRL = 0, S_BT, S_DONE, S_LAYOUT, S_THEME, S_UNITS, S_BRIGHT, S_FLIP, S_BATT, S_WHEEL, S_POLES, S_DEV, S_N };
+enum { S_CTRL = 0, S_BT, S_DONE, S_LAYOUT, S_THEME, S_UNITS, S_BRIGHT, S_FLIP, S_BATT, S_WHEEL, S_POLES, S_DEV, S_REM, S_N };   /* S_REM shares the DONE slot */
 static lv_obj_t *s_scr, *s_val[S_N], *s_cell[S_N];
 static bool s_boot_bt, s_have_boot;
 
@@ -71,6 +73,7 @@ static void tap(lv_event_t *e)
     case S_FLIP: st->flip = !st->flip; ui_guard(); lv_obj_invalidate(lv_scr_act()); break;
     case S_BATT: st->volts_bms = !st->volts_bms; hud_apply_modes(true); break;
     case S_DEV: settings_save(); ui_ble_open(); return;
+    case S_REM: settings_save(); ui_remote_open(); return;
     default: break;
     }
     if (k != S_BT) settings_save();
@@ -140,9 +143,9 @@ static lv_obj_t *build(void)
     lv_obj_clear_flag(s_scr, LV_OBJ_FLAG_SCROLLABLE);
     ui_pages_attach(s_scr);
     ui_pages_home_btn(s_scr);
-    static const char *lab[S_N] = { "CTRL", "BLUETOOTH", "", "LAYOUT", "THEME", "UNITS",
-                                    "BRIGHT", "SCREEN", "BATTERY %", "WHEEL", "POLES", "DEVICES" };
-    for (int i = 0; i < S_N; i++) {
+    static const char *lab[S_REM] = { "CTRL", "BLUETOOTH", "", "LAYOUT", "THEME", "UNITS",
+                                      "BRIGHT", "SCREEN", "BATTERY %", "WHEEL", "POLES", "DEVICES" };
+    for (int i = 0; i < S_REM; i++) {
         bool steps = i == S_WHEEL || i == S_POLES;
         lv_obj_t *c = cell(i, lab[i], !steps);
         if (i == S_DONE) s_val[i] = th_label(c, 0, 9, 194, 24, F20, T.text, C_, "DONE");
@@ -153,6 +156,21 @@ static lv_obj_t *build(void)
             if (i == S_POLES) lv_obj_set_width(lv_obj_get_child(c, 0), 70);
         } else s_val[i] = th_label(c, i == S_CTRL ? 48 : 84, 9, i == S_CTRL ? 138 : 102, 24, F20, T.text, R_, "");
     }
+    /* DONE gives half its slot to REMOTE (customer-started remote support) */
+    lv_obj_set_width(s_cell[S_DONE], 95);
+    lv_obj_set_width(s_val[S_DONE], 95);
+    lv_obj_t *r = lv_btn_create(s_scr);
+    lv_obj_set_style_pad_all(r, 0, 0);
+    lv_obj_set_style_shadow_width(r, 0, 0);
+    lv_obj_set_pos(r, 541, 3);
+    lv_obj_set_size(r, 95, 40);
+    lv_obj_set_style_bg_color(r, T.surface, 0);
+    lv_obj_set_style_radius(r, 7, 0);
+    lv_obj_set_style_border_width(r, 1, 0);
+    lv_obj_set_style_border_color(r, T.outline, 0);
+    lv_obj_add_event_cb(r, tap, LV_EVENT_CLICKED, (void *)(intptr_t)S_REM);
+    s_cell[S_REM] = r;
+    s_val[S_REM] = th_label(r, 0, 11, 95, 18, F14, T.text, C_, "REMOTE");
     ui_setup_refresh();
     return s_scr;
 }
@@ -181,6 +199,10 @@ void ui_setup_refresh(void)
     if (cfg) { snprintf(b, sizeof b, "%d", st->wheel_mm[bk]); th_set(s_val[S_WHEEL], b); snprintf(b, sizeof b, "%d", st->poles[bk]); th_set(s_val[S_POLES], b); }
     else { th_set(s_val[S_WHEEL], "CTRL"); th_set(s_val[S_POLES], "--"); }
     th_set(s_val[S_DEV], st->auto_on ? "AUTO" : "MANUAL");
+    hud_rs_state_t rs = hud_remote_state();
+    bool on = rs == HR_OPENING || rs == HR_WAITING || rs == HR_LIVE;
+    th_set(s_val[S_REM], rs == HR_LIVE ? "REMOTE ON" : "REMOTE");
+    lv_obj_set_style_text_color(s_val[S_REM], on ? T.blue : T.text, 0);
 }
 
 void ui_setup_create(void)

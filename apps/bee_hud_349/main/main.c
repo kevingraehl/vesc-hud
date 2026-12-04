@@ -33,6 +33,7 @@
 #include "i2c_bsp.h"
 #include "lcd_bl_pwm_bsp.h"
 #include "stats.h"
+#include "remote.h"
 #include "settings.h"
 #include "telemetry.h"
 #include "ble_scan.h"
@@ -336,6 +337,7 @@ void app_main(void)
     }
     telemetry_init();
     stats_init();
+    hud_remote_init();   /* EMG remote support: BLE history ring; no network until the customer presses START */
     const esp_app_desc_t *ad = esp_app_get_description();
     ESP_LOGI(TAG, "BeeDash HUD Wide (3.49) fw %s (%s %s)", ad->version, ad->date, ad->time);
 

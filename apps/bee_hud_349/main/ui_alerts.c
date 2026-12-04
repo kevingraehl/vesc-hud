@@ -3,14 +3,17 @@
 #include "theme.h"
 #include "settings.h"
 #include "ble_ant.h"
+#include "remote.h"
 
 #define ALERT_BATT_C   55.0f   /* family limits (UI lead 2026-11-18) */
 #define ALERT_CELL_MV  3300
 #define ALERT_PACK_PCT 15.0f
 
-enum { A_CEL = 0, A_HOT, A_CELL, A_LOW, A_TURBO, A_N };
-static const short k_box[A_N][4] = { { 34, 149, 126, 22 }, { 164, 149, 118, 22 }, { 286, 149, 98, 22 }, { 388, 149, 120, 22 }, { 512, 149, 94, 22 } };
-static const char *k_txt[A_N] = { "CHECK ENGINE", "BATTERY HOT", "LOW CELL", "LOW BATTERY", "TURBO" };
+enum { A_CEL = 0, A_HOT, A_CELL, A_LOW, A_TURBO, A_REM, A_N };
+/* REMOTE (2026-12-03): shown while a remote support session is live, so the customer always knows */
+static const short k_box[A_N][4] = { { 4, 149, 120, 22 }, { 128, 149, 108, 22 }, { 240, 149, 86, 22 }, { 330, 149, 110, 22 },
+                                     { 444, 149, 104, 22 }, { 552, 149, 84, 22 } };
+static const char *k_txt[A_N] = { "CHECK ENGINE", "BATTERY HOT", "LOW CELL", "LOW BATTERY", "TURBO", "REMOTE" };
 static lv_obj_t *s_rail, *s_chip[A_N], *s_lbl[A_N];
 
 void hud_batt(const telemetry_t *d, float *soc, float *volts)
@@ -75,4 +78,7 @@ void ui_alerts_update(const telemetry_t *d)
     if (tr) chip(A_TURBO, true, T.day ? lv_color_hex(0xFFF1A8) : lv_color_hex(0x3B3000), T.day ? lv_color_hex(0x4A3500) : T.text, T.power, false, true);
     else chip(A_TURBO, ta, T.day ? lv_color_hex(0xFFE0B2) : lv_color_hex(0x352000), T.day ? lv_color_hex(0x5A2800) : T.text, T.amber, false, false);
     th_set(s_lbl[A_TURBO], ta ? "TURBO ARMED" : "TURBO");
+    hud_rs_state_t rs = hud_remote_state();
+    chip(A_REM, rs == HR_LIVE || rs == HR_WAITING, T.day ? lv_color_hex(0xD6E8FF) : lv_color_hex(0x0B2140),
+         T.day ? lv_color_hex(0x0A3A80) : T.text, T.blue, false, rs == HR_WAITING);
 }

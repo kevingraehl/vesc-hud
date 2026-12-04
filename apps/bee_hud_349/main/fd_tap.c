@@ -7,6 +7,7 @@
 #include <string.h>
 #include "esp_gattc_api.h"
 #include "esp_timer.h"
+#include "remote.h"
 
 static const uint8_t ADDR[55] = {
     0xE2,0xE8,0xEE,0xE4,0x06,0x0C,0x12,0xE2,0xE8,0xEE,0x18,0x1E,0x24,0x2A,
@@ -40,6 +41,7 @@ static void tap(const uint8_t *v, int n)
 static void my_cb(esp_gattc_cb_event_t e, esp_gatt_if_t gif, esp_ble_gattc_cb_param_t *p)
 {
     if (e == ESP_GATTC_NOTIFY_EVT) tap(p->notify.value, p->notify.value_len);
+    hud_remote_gattc_evt(e, gif, p);   /* remote support: BLE feed (history ring + live session) */
     if (s_real) s_real(e, gif, p);
 }
 esp_err_t __real_esp_ble_gattc_register_callback(esp_gattc_cb_t cb);
@@ -48,6 +50,15 @@ esp_err_t __wrap_esp_ble_gattc_register_callback(esp_gattc_cb_t cb)
     s_real = cb;
     s_t0 = esp_timer_get_time();
     return __real_esp_ble_gattc_register_callback(my_cb);
+}
+
+/* every GATT write the HUD sends (all clients), also wrapped at link time: copy it to remote support */
+esp_err_t __real_esp_ble_gattc_write_char(esp_gatt_if_t, uint16_t, uint16_t, uint16_t, uint8_t *, esp_gatt_write_type_t, esp_gatt_auth_req_t);
+esp_err_t __wrap_esp_ble_gattc_write_char(esp_gatt_if_t gif, uint16_t conn, uint16_t h, uint16_t n, uint8_t *v,
+                                          esp_gatt_write_type_t wt, esp_gatt_auth_req_t auth)
+{
+    hud_remote_gattc_write(gif, h, v, n, wt == ESP_GATT_WRITE_TYPE_NO_RSP);
+    return __real_esp_ble_gattc_write_char(gif, conn, h, n, v, wt, auth);
 }
 
 int fd_tap_dump(char *b, int n)
