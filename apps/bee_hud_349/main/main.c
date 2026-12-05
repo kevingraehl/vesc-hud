@@ -24,6 +24,7 @@
 #include "esp_log.h"
 #include "esp_heap_caps.h"
 #include "esp_app_desc.h"
+#include "esp_mac.h"   /* boot board ID */
 #include "nvs_flash.h"
 
 #include "lvgl.h"
@@ -312,6 +313,32 @@ static void ui_refresh(lv_timer_t *tm)
                  (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
 }
 
+/* Board ID for Kevin's stickers (Kevin 2026-12-04, same as the 4.3" 2d64c35): "ID D6D8   20:6E:F1:9B:D6:D8"
+ * bottom right on the system layer (above every page) for the first 10 s after power-up, then deleted.
+ * The 3.49 has no boot screen, so "boot" = the first 10 s. Every build, shipped units too. */
+static lv_obj_t *s_boot_mac;
+static void boot_mac_end(lv_timer_t *t)
+{
+    if (s_boot_mac) { lv_obj_del(s_boot_mac); s_boot_mac = NULL; }
+}
+static void boot_mac_show(void)   /* LVGL context or before the LVGL task starts */
+{
+    uint8_t m[6] = { 0 };
+    esp_efuse_mac_get_default(m);
+    s_boot_mac = lv_label_create(lv_layer_sys());
+    lv_obj_set_style_text_font(s_boot_mac, &lv_font_montserrat_20, 0);
+    lv_obj_set_style_text_color(s_boot_mac, lv_color_hex(0xAAB6C0), 0);
+    lv_obj_set_style_bg_color(s_boot_mac, lv_color_black(), 0);
+    lv_obj_set_style_bg_opa(s_boot_mac, LV_OPA_60, 0);
+    lv_obj_set_style_pad_hor(s_boot_mac, 6, 0);
+    lv_obj_set_style_pad_ver(s_boot_mac, 2, 0);
+    lv_label_set_text_fmt(s_boot_mac, "ID %02X%02X   %02X:%02X:%02X:%02X:%02X:%02X",
+                          m[4], m[5], m[0], m[1], m[2], m[3], m[4], m[5]);
+    lv_obj_align(s_boot_mac, LV_ALIGN_BOTTOM_RIGHT, -8, -6);
+    lv_timer_t *t = lv_timer_create(boot_mac_end, 10000, NULL);
+    lv_timer_set_repeat_count(t, 1);
+}
+
 void app_main(void)
 {
     void log_ring_start(void); log_ring_start();   /* /log over Wi-Fi */
@@ -390,6 +417,7 @@ void app_main(void)
     ui_ble_create();
     ui_pages_create(lv_scr_act());
     ui_ride_set_setup_cb(ui_setup_open);
+    boot_mac_show();
     if (xTaskCreatePinnedToCore(lvgl_port_task, "lvgl_port", 8192, NULL, 4, NULL, 1) != pdPASS)
         ESP_LOGE(TAG, "lvgl_port task NOT created");
 
